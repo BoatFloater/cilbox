@@ -238,6 +238,7 @@ namespace Cilbox
 		public static byte[] ReadBlob(byte[] buf, ref int pos)
 		{
 			int len = Read7BitEncodedInt(buf, ref pos);
+			if (len == 0) return Array.Empty<byte>();
 			byte[] b = new byte[len];
 			Buffer.BlockCopy(buf, pos, b, 0, len);
 			pos += len;
@@ -338,6 +339,7 @@ namespace Cilbox
 		public static T[] ReadArray<T>(ref ReadContext ctx, ReadFunc<T> readElement)
 		{
 			int count = ReadInt(ctx.buf, ref ctx.pos);
+			if (count == 0) return Array.Empty<T>();
 			T[] arr = new T[count];
 			for (int i = 0; i < count; i++)
 				arr[i] = readElement(ref ctx);
@@ -903,6 +905,10 @@ namespace Cilbox
 				}
 				ctx.pos = fieldEnd;
 			}
+			// Match the string path, which never yields null arrays.
+			m.locals ??= Array.Empty<SerializedField>();
+			m.parameters ??= Array.Empty<SerializedField>();
+			m.exceptionHandlers ??= Array.Empty<SerializedExceptionHandler>();
 			return m;
 		}
 
@@ -1049,6 +1055,8 @@ namespace Cilbox
 				}
 				ctx.pos = fieldEnd;
 			}
+			// baseClassNames is omitted from the wire when empty.
+			c.baseClassNames ??= Array.Empty<string>();
 			return c;
 		}
 
@@ -1335,7 +1343,7 @@ namespace Cilbox
 					case T_MethodParameters:
 					{
 						int mpCount = BinaryHelper.ReadInt(ctx.buf, ref ctx.pos);
-						var arr = new SerializedTypeDescriptor[mpCount];
+						var arr = mpCount == 0 ? Array.Empty<SerializedTypeDescriptor>() : new SerializedTypeDescriptor[mpCount];
 						for (int i = 0; i < mpCount; i++)
 							arr[i] = BinaryHelper.ReadPooledType(ref ctx);
 						t.methodParameters = arr;
@@ -1344,7 +1352,7 @@ namespace Cilbox
 					case T_MethodGenericArguments:
 					{
 						int gaCount = BinaryHelper.ReadInt(ctx.buf, ref ctx.pos);
-						var arr = new SerializedTypeDescriptor[gaCount];
+						var arr = gaCount == 0 ? Array.Empty<SerializedTypeDescriptor>() : new SerializedTypeDescriptor[gaCount];
 						for (int i = 0; i < gaCount; i++)
 							arr[i] = BinaryHelper.ReadPooledType(ref ctx);
 						t.methodGenericArguments = arr;
@@ -1352,6 +1360,11 @@ namespace Cilbox
 					}
 				}
 				ctx.pos = fieldEnd;
+			}
+			if ((MetaTokenType)t.metaTokenType == MetaTokenType.mtMethod)
+			{
+				t.methodParameters ??= Array.Empty<SerializedTypeDescriptor>();
+				t.methodGenericArguments ??= Array.Empty<SerializedTypeDescriptor>();
 			}
 			return t;
 		}
@@ -1565,6 +1578,7 @@ namespace Cilbox
 				for (int i = 0; i < asm.metadata.Length; i++)
 					asm.metadata[i].metaTokenIndex = i + 1;
 			}
+			asm.enums ??= Array.Empty<SerializedEnum>();
 			return asm;
 		}
 

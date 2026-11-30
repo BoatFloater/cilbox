@@ -669,6 +669,7 @@ namespace TestCilbox
 			};
 
 			ValidateNegativeFieldsObjectIndex();
+			ValidateBinaryEmptyArrays();
 
 			GameObject go = new GameObject("MyObjectToProxy");
 			TestCilboxBehaviour b = go.CreateComponent<TestCilboxBehaviour>();
@@ -772,7 +773,8 @@ namespace TestCilbox
 				Validator.Validate( "Cycle Child Has Root", "True" );
 				Validator.Validate( "Cycle Child BackRef Same", "True" );
 				Validator.Validate( "Negative fieldsObjects index", "ignored" );
-
+				Validator.Validate( "Binary empty arrays", "ok" );
+				Validator.Validate( "String empty arrays", "ok" );
 				Validator.Validate( "private instance filed", "555");
 				Validator.Validate( "public instance field", "556" );
 				Validator.Validate( "private static field", "557" );
@@ -1299,6 +1301,78 @@ namespace TestCilbox
 			Validator.Validate("CustomMethodByName Result", "5");
 
 			return -1 * Validator.NumValidationErrors();
+		}
+
+		private static string CheckEmptyArrays( SerializedAssembly asm )
+		{
+			SerializedClass c = asm.classes[0];
+			SerializedMethod m = c.methods[0];
+			SerializedMetadataToken t = asm.metadata[0];
+			if( c.baseClassNames == null || c.baseClassNames.Length != 0 ) return "baseClassNames";
+			if( c.staticFields == null || c.staticFields.Length != 0 ) return "staticFields";
+			if( c.instanceFields == null || c.instanceFields.Length != 0 ) return "instanceFields";
+			if( m.locals == null || m.locals.Length != 0 ) return "locals";
+			if( m.parameters == null || m.parameters.Length != 0 ) return "parameters";
+			if( m.exceptionHandlers == null || m.exceptionHandlers.Length != 0 ) return "exceptionHandlers";
+			if( t.methodParameters == null || t.methodParameters.Length != 0 ) return "methodParameters";
+			if( t.methodGenericArguments == null || t.methodGenericArguments.Length != 0 ) return "methodGenericArguments";
+			if( asm.enums == null || asm.enums.Length != 0 ) return "enums";
+			return "ok";
+		}
+
+		private static void ValidateBinaryEmptyArrays()
+		{
+			SerializedTypeDescriptor td = new SerializedTypeDescriptor { assemblyName = "mscorlib", typeName = "System.Object" };
+			SerializedAssembly asm = new SerializedAssembly
+			{
+				classes = new[]
+				{
+					new SerializedClass
+					{
+						className = "Empty",
+						staticFields = new SerializedField[0],
+						instanceFields = new SerializedField[0],
+						baseClassNames = new string[0],
+						methods = new[]
+						{
+							new SerializedMethod
+							{
+								methodName = "M",
+								fullSignature = "Void M()",
+								body = new byte[0],
+								locals = new SerializedField[0],
+								parameters = new SerializedField[0],
+								exceptionHandlers = new SerializedExceptionHandler[0],
+							},
+						},
+					},
+				},
+				metadata = new[]
+				{
+					new SerializedMetadataToken
+					{
+						metaTokenIndex = 1,
+						metaTokenType = (byte)MetaTokenType.mtMethod,
+						typeDescriptor = td,
+						name = "M",
+						methodFullSignature = "Void M()",
+						methodAssembly = "mscorlib",
+						methodParameters = new SerializedTypeDescriptor[0],
+						methodGenericArguments = new SerializedTypeDescriptor[0],
+					},
+				},
+				enums = new SerializedEnum[0],
+			};
+
+			try
+			{
+				Validator.Set( "Binary empty arrays", CheckEmptyArrays( SerializedAssembly.FromBytes( asm.ToBytes() ) ) );
+				Validator.Set( "String empty arrays", CheckEmptyArrays( SerializedAssembly.DeserializeString( asm.SerializeString() ) ) );
+			}
+			catch( Exception e )
+			{
+				Validator.Set( "Binary empty arrays", e.GetType().Name + ": " + e.Message );
+			}
 		}
 
 		private static void ValidateNegativeFieldsObjectIndex()
